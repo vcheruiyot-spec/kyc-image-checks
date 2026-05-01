@@ -1,0 +1,241 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>KYC Onboarding</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <style>
+        body {
+            margin: 0;
+            font-family: system-ui, -apple-system, Arial;
+            background: linear-gradient(135deg, #eef3f7, #f7fafc);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .container {
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            height: 100vh;
+            padding: 0 16px;
+            padding-top: 10vh;
+        }
+
+        .card {
+            width: 100%;
+            max-width: 430px;
+            background: white;
+            padding: 24px;
+            border-radius: 18px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.08);
+            text-align: center;
+        }
+
+        .logo {
+            font-size: 22px;
+            font-weight: 700;
+            color: #0a8f9d;
+            margin-bottom: 6px;
+        }
+
+        h2 {
+            font-size: 18px;
+            margin: 4px 0;
+        }
+
+        p {
+            font-size: 13px;
+            color: #666;
+            margin-bottom: 14px;
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            background: #0a8f9d;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-size: 15px;
+            cursor: pointer;
+        }
+
+        button:active {
+            transform: scale(0.98);
+        }
+
+        button:disabled {
+            background: #9bbfc3;
+        }
+
+        .status {
+            margin-top: 12px;
+            font-size: 13px;
+            color: #444;
+            min-height: 18px;
+        }
+
+        .loader {
+            margin: 10px auto;
+            border: 3px solid #eee;
+            border-top: 3px solid #0a8f9d;
+            border-radius: 50%;
+            width: 20px;
+            height: 20px;
+            animation: spin 0.8s linear infinite;
+        }
+
+        @keyframes spin {
+            100% { transform: rotate(360deg); }
+        }
+
+        .error {
+            margin-top: 10px;
+            padding: 10px;
+            background: #ffe8e8;
+            color: #b00020;
+            border-radius: 10px;
+            font-size: 13px;
+        }
+
+        .retry {
+            margin-top: 8px;
+            background: #333;
+            width: 100%;
+            padding: 10px;
+            border-radius: 10px;
+            color: white;
+            border: none;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+    <div class="card">
+
+        <div class="logo">Digital Dreamers</div>
+
+        <h2>Customer Onboarding</h2>
+        <p>Secure device verification in progress</p>
+
+        <button id="btn" onclick="startOnboarding()">
+            Start Onboarding
+        </button>
+
+        <div id="status" class="status"></div>
+
+        <a href="{% url 'results_page' %}" style="color: #0a8f9d; font-size: 14px; text-decoration: none; display: block; margin-top: 20px;">
+            Go to Results
+        </a>
+    </div>
+</div>
+
+<script>
+async function hashString(str) {
+    const encoder = new TextEncoder();
+    const data = encoder.encode(str);
+    const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+    return Array.from(new Uint8Array(hashBuffer))
+        .map(b => b.toString(16).padStart(2, "0"))
+        .join("");
+}
+
+function startOnboarding() {
+    const btn = document.getElementById("btn");
+    const status = document.getElementById("status");
+
+    btn.disabled = true;
+    status.innerHTML = `<div class="loader"></div> Getting device location...`;
+
+    navigator.geolocation.getCurrentPosition(
+        async function (position) {
+
+            try {
+
+                const deviceProfile = {
+                    user_agent: navigator.userAgent,
+                    language: navigator.language,
+                    platform: navigator.platform,
+                    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+                    screen: `${screen.width}x${screen.height}`,
+                    color_depth: screen.colorDepth,
+                    hardware_concurrency: navigator.hardwareConcurrency || "unknown"
+                };
+
+                const device_id = await hashString(JSON.stringify(deviceProfile));
+
+                const payload = {
+                    latitude: position.coords.latitude,
+                    longitude: position.coords.longitude,
+                    accuracy: position.coords.accuracy,
+                    timezone: deviceProfile.timezone,
+                    device_id: device_id,
+                    device_name: navigator.userAgent,
+                    device_metadata: deviceProfile
+                };
+
+                status.innerHTML = `<div class="loader"></div> Securing session...`;
+
+                const res = await fetch("/save-location/", {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json"
+                    },
+                    body: JSON.stringify(payload)
+                });
+
+                const data = await res.json();
+
+                if (res.ok && data.status === "OK") {
+
+                    const onboarding_id = data.onboarding_id;
+
+                    status.innerHTML = `<div class="loader"></div> Redirecting...`;
+
+                    setTimeout(() => {
+                        // ✅ FIXED: PASS ONBOARDING ID
+                        window.location.href = `/capture/?id=${onboarding_id}`;
+                    }, 700);
+
+                } else {
+                    showError("Try again.");
+                    btn.disabled = false;
+                }
+
+            } catch (err) {
+                console.error(err);
+                showError("Server error.");
+                btn.disabled = false;
+            }
+        },
+
+        function () {
+            btn.disabled = false;
+            showError("Enable location and try again.");
+        },
+
+        {
+            enableHighAccuracy: true,
+            timeout: 12000,
+            maximumAge: 30000
+        }
+    );
+}
+
+function showError(msg) {
+    const status = document.getElementById("status");
+
+    status.innerHTML = `
+        <div class="error">
+            ${msg}
+            <button class="retry" onclick="startOnboarding()">Retry</button>
+        </div>
+    `;
+}
+</script>
+
+</body>
+</html>

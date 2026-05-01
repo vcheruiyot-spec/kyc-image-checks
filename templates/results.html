@@ -1,0 +1,215 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Image Verification Results</title>
+
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+<style>
+    body {
+        margin: 0;
+        font-family: "Segoe UI", Arial, sans-serif;
+        background: #f8fafc;
+        color: #0f172a;
+    }
+
+    .home-btn {
+        position: fixed;
+        top: 15px;
+        left: 15px;
+        background: #0a8f9d;
+        color: white;
+        padding: 10px 14px;
+        border-radius: 10px;
+        text-decoration: none;
+        font-size: 14px;
+        font-weight: 500;
+        z-index: 9999;
+    }
+
+    header {
+        background: white;
+        padding: 30px 20px;
+        text-align: center;
+        border-bottom: 1px solid #e2e8f0;
+        padding-top: 70px;
+    }
+
+    .container {
+        max-width: 1100px;
+        margin: auto;
+        padding: 20px;
+    }
+
+    .grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+        gap: 20px;
+    }
+
+    .card {
+        background: white;
+        border-radius: 14px;
+        overflow: hidden;
+        border: 1px solid #e2e8f0;
+        box-shadow: 0 4px 12px rgba(0,0,0,0.05);
+    }
+
+    .card img {
+        width: 100%;
+        height: 200px;
+        object-fit: cover;
+    }
+
+    .content {
+        padding: 15px;
+    }
+
+    .section {
+        margin-top: 10px;
+        font-size: 13px;
+    }
+
+    .good { color: #16a34a; font-weight: 600; }
+    .bad { color: #dc2626; font-weight: 600; }
+    .warn { color: #f59e0b; font-weight: 600; }
+
+    .footer {
+        margin-top: 12px;
+        font-size: 12px;
+        color: #94a3b8;
+        border-top: 1px solid #e2e8f0;
+        padding-top: 8px;
+    }
+
+    .empty {
+        text-align: center;
+        color: #64748b;
+        margin-top: 60px;
+    }
+
+    .highlight {
+        border: 2px solid #0a8f9d !important;
+        box-shadow: 0 0 10px rgba(10,143,157,0.2);
+    }
+
+    .link {
+        color: #0a8f9d;
+        cursor: pointer;
+        text-decoration: underline;
+    }
+
+    /* EXIT BUTTON */
+    .exit-btn {
+        display: inline-block;
+        margin-top: 15px;
+        background: #dc2626;
+        color: white;
+        padding: 10px 14px;
+        border-radius: 10px;
+        text-decoration: none;
+        font-size: 13px;
+        font-weight: 600;
+    }
+</style>
+</head>
+
+<body>
+
+<a href="{% url 'index' %}" class="home-btn">Test another image</a>
+
+<header>
+    <h1>🧠 Image Verification Dashboard</h1>
+    <p>Backend forensic analysis results</p>
+
+    <!-- EXIT DUPLICATE VIEW BUTTON -->
+    {% if request.GET.highlight %}
+        <div>
+            <a href="{% url 'results_page' %}" class="exit-btn">
+                ← Exit Duplicate View
+            </a>
+        </div>
+    {% endif %}
+</header>
+
+<div class="container">
+
+<div class="grid">
+
+{% for r in results %}
+<div class="card {% if request.GET.highlight == r.id|stringformat:'s' %}highlight{% endif %}">
+
+    {% if r.onboarding.photo %}
+        <img src="{{ r.onboarding.photo.url }}">
+    {% else %}
+        <div style="height:200px; display:flex;align-items:center;justify-content:center;">
+            No Image
+        </div>
+    {% endif %}
+
+    <div class="content">
+
+        <div class="section">
+            <b>ID:</b> {{ r.onboarding.onboarding_id }}
+        </div>
+
+        <div class="section">
+            <b>Device:</b>
+            {{ r.device_make|default:"Unknown" }} {{ r.device_model|default:"" }}
+        </div>
+
+        <div class="section">
+            <b>Score:</b> {{ r.score }}%
+        </div>
+
+        <div class="section">
+            <b>Status:</b>
+
+            {% if r.decision == "APPROVED" %}
+                <span class="good">Approved</span>
+            {% elif r.decision == "REVIEW" %}
+                <span class="warn">Review</span>
+            {% else %}
+                <span class="bad">Rejected</span>
+            {% endif %}
+        </div>
+
+        <!-- DUPLICATE STATUS -->
+        <div class="section">
+            <b>Fingerprint:</b>
+
+            {% if r.is_duplicate %}
+                <span class="bad">Duplicate Image</span>
+            {% else %}
+                <span class="good">Unique Image</span>
+            {% endif %}
+        </div>
+
+        <!-- LINK TO ORIGINAL -->
+        {% if r.is_duplicate and r.duplicate_of %}
+        <div class="section">
+            <b>Matched With:</b>
+            <a class="link" href="?highlight={{ r.duplicate_of.id }}">
+                View Original Image
+            </a>
+        </div>
+        {% endif %}
+
+        <div class="footer">
+            Backend forensic engine
+        </div>
+
+    </div>
+</div>
+
+{% empty %}
+    <div class="empty">No results found</div>
+{% endfor %}
+
+</div>
+
+</div>
+
+</body>
+</html>
