@@ -100,7 +100,6 @@
         text-decoration: underline;
     }
 
-    /* EXIT BUTTON */
     .exit-btn {
         display: inline-block;
         margin-top: 15px;
@@ -123,7 +122,6 @@
     <h1>🧠 Image Verification Dashboard</h1>
     <p>Backend forensic analysis results</p>
 
-    <!-- EXIT DUPLICATE VIEW BUTTON -->
     {% if request.GET.highlight %}
         <div>
             <a href="{% url 'results_page' %}" class="exit-btn">
@@ -175,7 +173,19 @@
             {% endif %}
         </div>
 
-        <!-- DUPLICATE STATUS -->
+        <!-- 🔥 FIXED TIME DIFFERENCE -->
+        <div class="section">
+            <b>Time Difference:</b>
+
+            {% if r.time_diff_minutes %}
+                <span class="{% if r.time_diff_minutes > 10 %}warn{% else %}good{% endif %}">
+                    {{ r.time_diff_minutes }} seconds
+                </span>
+            {% else %}
+                <span class="warn">Not available</span>
+            {% endif %}
+        </div>
+
         <div class="section">
             <b>Fingerprint:</b>
 
@@ -186,7 +196,6 @@
             {% endif %}
         </div>
 
-        <!-- LINK TO ORIGINAL -->
         {% if r.is_duplicate and r.duplicate_of %}
         <div class="section">
             <b>Matched With:</b>
